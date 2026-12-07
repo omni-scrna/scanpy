@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Leiden clustering (scanpy-backed) told the number of clusters.
+"""CLUST_O stage: Leiden clustering (scanpy-backed) told the number of clusters.
 
-Searches the resolution that gives --n_clusters (src/resolution_search.py, the
+Searches the resolution that gives the count in --rawdata_clusters_truth_num (src/resolution_search.py, the
 same schedule as the other modules' cluster-with-oracle) and writes that
 partition, so arms compare at matched granularity. Otherwise as cluster.py,
 whose loading and clustering it reuses; only the resolution-aware partition
@@ -32,7 +32,7 @@ def main():
     args = (
         cli.schema(str(HERE / f"src/common/schema/{stage}.json"))
         .params(
-            n_clusters=int,
+            rawdata_clusters_truth_num=str,
             random_seed=int,
             flavor=cli.param(str, choices=["igraph", "leidenalg"]),
             partition_type=cli.param(str, default="RBConfiguration",
@@ -42,15 +42,16 @@ def main():
         .parse(argv)
     )
     print(f"Full command: {' '.join(sys.argv)}")
-    if args.n_clusters < 1:
-        sys.exit("--n_clusters must be >= 1")
+    n = int(Path(args.rawdata_clusters_truth_num).read_text().split()[0])
+    if n < 1:
+        sys.exit(f"{args.rawdata_clusters_truth_num}: no positive cluster count")
 
     adata, cell_ids = build_adata(getattr(args, input_id))
     hit = search_resolution(
         lambda r: cluster_leiden(adata, args.flavor, args.partition_type, r, args.random_seed),
-        args.n_clusters)
+        n)
     print(f"  resolution {hit['resolution']:.5g} gives {hit['k']} clusters "
-          f"(target {args.n_clusters}), {hit['probes']} Leiden runs")
+          f"(target {n}), {hit['probes']} Leiden runs")
 
     out = Path(args.outputs[output_id])
     out.parent.mkdir(parents=True, exist_ok=True)
