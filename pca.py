@@ -83,11 +83,10 @@ import anndata as ad
 import scanpy as sc
 from threadpoolctl import threadpool_limits
 from obkit import cli
-from obkit.logger import init_logger
+from obkit.logger import init_logger, phase
 
-sys.path.insert(0, str(Path(__file__).parent / "src"))  # module-local writers, phases
+sys.path.insert(0, str(Path(__file__).parent / "src"))  # module-local writers
 from writers import Embedding, Loadings, write_embeddings, write_loadings  # noqa: E402
-from phases import phase  # noqa: E402
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -99,15 +98,15 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             # paper contrasts the two, and only the dense path puts real work through
             # BLAS-3. Materialised in the loader so peak RSS reflects the format under
             # test instead of holding a sparse and a dense copy at once.
-            dense=cli.param(str, default="false", choices=["true", "false"]),
+            dense=cli.param(str, choices=["true", "false"]),
             # Compute precision. The FEAT matrix arrives float64 (R numeric), so this
             # module computes in float64 today; scanpy's own dtype argument sets the
             # dtype of the *result*, not of the computation, so it cannot isolate this.
             # "input" leaves the matrix as read.
-            dtype=cli.param(str, default="input", choices=["input", "float32", "float64"]),
+            dtype=cli.param(str, choices=["input", "float32", "float64"]),
             # Snakemake exports OMP_NUM_THREADS = <rule threads> (default 1), pinning
             # the BLAS to one thread whichever implementation is linked. 0 = inherit.
-            blas_threads=cli.param(int, default=0),
+            blas_threads=int,
             n_components=int,
             # TODO: --solver full is exact and uses no RNG; it should not need (or
             # accept) --random_seed. Make this optional and reject it when solver == "full".
@@ -197,7 +196,7 @@ def main():
 
     embedding_out = args.outputs["embedding_tsv"]
     loadings_out = args.outputs["loadings_tsv"]
-    init_logger(str(embedding_out.parent))   # obkit-events.jsonl next to the outputs
+    init_logger(dir=str(embedding_out.parent))   # obkit-events.jsonl next to the outputs
 
     with phase("load") as attrs:
         if args.solver == "full" and args.dense != "true":

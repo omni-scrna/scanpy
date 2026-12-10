@@ -97,8 +97,8 @@ def main():
             resolution=float,
             random_seed=int,
             flavor=cli.param(str, choices=["igraph", "leidenalg"]),
-            partition_type=cli.param(str, default="RBConfiguration",
-                                     choices=list(_PARTITION_CLASSES)),
+            # only used when --flavor leidenalg;
+            partition_type=cli.param(str, choices=list(_PARTITION_CLASSES)),
         )
         .outputs(output_id)
         .parse(argv)
