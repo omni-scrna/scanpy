@@ -98,7 +98,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             # paper contrasts the two, and only the dense path puts real work through
             # BLAS-3. Materialised in the loader so peak RSS reflects the format under
             # test instead of holding a sparse and a dense copy at once.
-            dense=cli.param(str, choices=["true", "false"]),
+            dense=bool,
             # Compute precision. The FEAT matrix arrives float64 (R numeric), so this
             # module computes in float64 today; scanpy's own dtype argument sets the
             # dtype of the *result*, not of the computation, so it cannot isolate this.
@@ -199,11 +199,11 @@ def main():
     init_logger(dir=str(embedding_out.parent))   # obkit-events.jsonl next to the outputs
 
     with phase("load") as attrs:
-        if args.solver == "full" and args.dense != "true":
+        if args.solver == "full" and not args.dense:
             raise SystemExit("--solver full is dense-only (sklearn refuses sparse "
-                             "input); pass --dense true rather than let scanpy "
+                             "input); pass --dense rather than let scanpy "
                              "silently substitute another solver")
-        adata = load_matrix(args.normalized_selected_h5, dense=args.dense == "true")
+        adata = load_matrix(args.normalized_selected_h5, dense=args.dense)
         if args.dtype != "input":
             adata.X = adata.X.astype(args.dtype)
         print(f"  compute dtype: {adata.X.dtype}")
