@@ -10,6 +10,7 @@ types are offered (Modularity has no resolution to search).
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 from pathlib import Path
@@ -52,6 +53,9 @@ def main():
         n)
     print(f"  resolution {hit['resolution']:.5g} gives {hit['k']} clusters "
           f"(target {n}), {hit['probes']} Leiden runs")
+    # under the -prof entrypoint denet drops this process's output, so the result is also a file
+    Path(args.output_dir, "oracle.json").write_text(
+        json.dumps({"resolution": hit["resolution"], "clusters": hit["k"], "probes": hit["probes"]}))
 
     out = Path(args.outputs[output_id])
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -6,6 +6,7 @@ entrypoints:
   knn: knn.py
   cluster: cluster.py
   cluster-with-oracle: cluster_with_oracle.py
+  cluster-with-oracle-prof: denet --json run cluster_with_oracle.py
   normalize: normalize.py
   feat-select: feat-select.py
 
