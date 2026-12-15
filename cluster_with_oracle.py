@@ -53,12 +53,12 @@ def main():
         n)
     print(f"  resolution {hit['resolution']:.5g} gives {hit['k']} clusters "
           f"(target {n}), {hit['probes']} Leiden runs")
-    # under the -prof entrypoint denet drops this process's output, so the result is also a file
-    Path(args.output_dir, "oracle.json").write_text(
-        json.dumps({"resolution": hit["resolution"], "clusters": hit["k"], "probes": hit["probes"]}))
 
     out = Path(args.outputs[output_id])
     out.parent.mkdir(parents=True, exist_ok=True)
+    # under the -prof entrypoint denet drops this process's output, so the result is also a file
+    out.with_name("oracle.json").write_text(
+        json.dumps({"resolution": hit["resolution"], "clusters": hit["k"], "probes": hit["probes"]}))
     write_labels(Labels(hit["labels"], cell_ids), out)
     print(f"  wrote: {out}")
 
