@@ -28,10 +28,12 @@ def neighbors_h5(tmp_path):
     return tmp_path / "t_neighbors.h5", ids
 
 
-def test_cluster_leiden_separates_blocks(neighbors_h5):
+@pytest.mark.parametrize("backend", ["igraph", "leidenalg"])
+def test_cluster_leiden_separates_blocks(neighbors_h5, backend):
     path, ids = neighbors_h5
     adata, _ = build_adata(path)
-    labels = cluster_leiden(adata, resolution=1.0, random_seed=0)
+    labels = cluster_leiden(adata, backend=backend, objective="modularity",
+                            resolution=1.0, random_seed=0)
 
     assert len(labels) == len(ids)
     n = len(ids) // 2
@@ -39,8 +41,11 @@ def test_cluster_leiden_separates_blocks(neighbors_h5):
     assert set(labels[:n]) != set(labels[n:])
 
 
-def test_cluster_leiden_deterministic(neighbors_h5):
+@pytest.mark.parametrize("backend", ["igraph", "leidenalg"])
+@pytest.mark.parametrize("objective", ["modularity", "cpm"])
+def test_cluster_leiden_deterministic(neighbors_h5, backend, objective):
     path, _ = neighbors_h5
     a1, _ = build_adata(path)
     a2, _ = build_adata(path)
-    assert cluster_leiden(a1, 1.0, 42) == cluster_leiden(a2, 1.0, 42)
+    assert (cluster_leiden(a1, backend, objective, 0.1, 42)
+            == cluster_leiden(a2, backend, objective, 0.1, 42))
