@@ -68,6 +68,8 @@ FIX OPTIONS, in increasing order of work:
      workaround for it.
   3. Expose covariance_eigh instead — but it is numerically the same as arpack
      here, so it adds a job, not information.
+     (Exposed since: same components, but on a DENSE matrix it uses all the BLAS
+     threads. 100k x 2000, 8 cores: 3.7 s, against 33 s for sparse arpack.)
 """
 
 import argparse
@@ -93,7 +95,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return (
         cli.schema("src/common/schema/PCA.json")
         .params(
-            solver=cli.param(str, choices=["arpack", "randomized", "full"]),
+            solver=cli.param(str, choices=["arpack", "covariance_eigh", "randomized", "full"]),
+            # covariance_eigh with --dense True is the multi-core path: X'X is one BLAS-3 product. On a
+            # sparse matrix it runs on one core (scipy's sparse product), slower than arpack.
             # Dense vs sparse is its own axis, not a side effect of the solver: the
             # paper contrasts the two, and only the dense path puts real work through
             # BLAS-3. Materialised in the loader so peak RSS reflects the format under

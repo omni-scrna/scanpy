@@ -53,6 +53,8 @@ def main():
         .params(
             n_neighbors=int,
             flavor=cli.param(str, choices=["umap", "gauss"]),
+            # pynndescent's threads: scanpy passes its own setting (default 1), whatever the machine
+            n_jobs=int,
             random_seed=int,
         )
         .outputs(output_id)
@@ -72,6 +74,7 @@ def main():
     adata.obs_names = emb.row_ids
     adata.obsm["X_pca"] = emb.matrix
 
+    sc.settings.n_jobs = args.n_jobs
     sc.pp.neighbors(adata, n_neighbors=args.n_neighbors, method=args.flavor,
                     use_rep="X_pca", random_state=args.random_seed)
 
