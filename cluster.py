@@ -10,15 +10,18 @@ One entrypoint for two stages, told apart by the input flag ob passes:
 The output goes to the path ob passes as `--output <id>=PATH` (api 0.8).
 Command line parsed with obkit (`obkit.cli`).
 
-Flavor / partition type
-------------------------
---flavor igraph     sc.tl.leiden(flavor="igraph")         — igraph C-core
---flavor leidenalg  sc.tl.leiden(flavor="leidenalg", ...) — leidenalg backend
-
-When --flavor leidenalg, --partition_type selects the objective:
-  RBConfiguration   resolution-aware (Reichardt-Bornholdt)
-  CPM               resolution-aware (Constant Potts Model)
-  Modularity        no resolution (classic modularity)
+Parameters
+----------
+--flavor     leiden    the algorithm (the only one this entrypoint runs)
+--backend    igraph    sc.tl.leiden(flavor="igraph")    — igraph C-core
+             leidenalg sc.tl.leiden(flavor="leidenalg") — leidenalg package
+--objective  the quality function Leiden optimizes, same meaning on both backends
+             (and the same values as scrapper's --objective):
+  modularity  modularity with a resolution parameter (Reichardt-Bornholdt; at
+              resolution 1 this is classic Newman-Girvan modularity)
+              igraph: objective_function="modularity"; leidenalg: RBConfigurationVertexPartition
+  cpm         Constant Potts Model, resolution-aware
+              igraph: objective_function="CPM";        leidenalg: CPMVertexPartition
 """
 
 from __future__ import annotations
@@ -37,12 +40,13 @@ from writers import Labels, read_graph, write_labels  # noqa: E402
 
 log = logging.getLogger(__name__)
 
-_PARTITION_CLASSES = {
-    "RBConfiguration": "RBConfigurationVertexPartition",
-    "CPM": "CPMVertexPartition",
-    "Modularity": "ModularityVertexPartition",
+FLAVORS = ["leiden"]
+BACKENDS = ["igraph", "leidenalg"]
+# --objective -> (igraph objective_function, leidenalg partition class)
+OBJECTIVES = {
+    "modularity": ("modularity", "RBConfigurationVertexPartition"),
+    "cpm": ("CPM", "CPMVertexPartition"),
 }
-_RESOLUTION_AWARE = {"RBConfiguration", "CPM"}
 
 # One entrypoint, two stages. Each stage passes a different input flag and
 # expects a different output: stage -> (input id, output id).
@@ -67,21 +71,18 @@ def build_adata(neighbors_h5):
     return adata, cell_ids
 
 
-def cluster_leiden(adata, flavor, partition_type, resolution, random_seed):
-    if flavor == "igraph": # TODO(Noemi): we want it as a constant not hard coded
+def cluster_leiden(adata, backend, objective, resolution, random_seed):
+    igraph_objective, leidenalg_partition = OBJECTIVES[objective]
+    if backend == "igraph": # TODO(Noemi): we want it as a constant not hard coded
         sc.tl.leiden(adata, resolution=resolution, random_state=random_seed,
-                     flavor="igraph", n_iterations=2, directed=False)
+                     flavor="igraph", objective_function=igraph_objective,
+                     n_iterations=2, directed=False)
     else:
         import leidenalg #TODO(Noemi): possibly change and put into env 
-        pt = getattr(leidenalg, _PARTITION_CLASSES[partition_type])
-        kw = dict(flavor="leidenalg", partition_type=pt, #TODO(Noemi): iteration strategy? -1 is to convergence, 2 is faster
-                  random_state=random_seed, n_iterations=2, directed=False)
-        if partition_type in _RESOLUTION_AWARE:
-            kw["resolution"] = resolution
-        elif resolution != 1.0:
-            log.warning("%s does not support resolution — value %.4f ignored.",
-                        partition_type, resolution)
-        sc.tl.leiden(adata, **kw)
+        pt = getattr(leidenalg, leidenalg_partition)
+        sc.tl.leiden(adata, flavor="leidenalg", partition_type=pt, #TODO(Noemi): iteration strategy? -1 is to convergence, 2 is faster
+                     resolution=resolution, random_state=random_seed,
+                     n_iterations=2, directed=False)
     return adata.obs["leiden"].to_list()
 
 
@@ -96,9 +97,9 @@ def main():
         .params(
             resolution=float,
             random_seed=int,
-            flavor=cli.param(str, choices=["igraph", "leidenalg"]),
-            # only used when --flavor leidenalg;
-            partition_type=cli.param(str, choices=list(_PARTITION_CLASSES)),
+            flavor=cli.param(str, choices=FLAVORS),
+            backend=cli.param(str, choices=BACKENDS),
+            objective=cli.param(str, choices=list(OBJECTIVES)),
         )
         .outputs(output_id)
         .parse(argv)
@@ -113,7 +114,7 @@ def main():
 
     adata, cell_ids = build_adata(getattr(args, input_id))
     labels = cluster_leiden(
-        adata, args.flavor, args.partition_type, args.resolution, args.random_seed
+        adata, args.backend, args.objective, args.resolution, args.random_seed
     )
 
     out = args.outputs[output_id]
